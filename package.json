@@ -1,0 +1,19 @@
+{
+  "name": "shopify-cro-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shopify Functions + theme app block for CRO: tiered bundle discount, delivery option rules, cart tier-progress block.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "shopify app dev",
+    "deploy": "shopify app deploy"
+  },
+  "workspaces": [
+    "extensions/*"
+  ],
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

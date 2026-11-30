@@ -1,0 +1,16 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Delivery options rules"
+handle = "delivery-options-rules"
+type = "function"
+description = "Hide courier-only rates for PO boxes and add delivery estimates to rate titles"
+
+  [[extensions.targeting]]
+  target = "cart.delivery-options.transform.run"
+  input_query = "src/cart_delivery_options_transform_run.graphql"
+  export = "cart-delivery-options-transform-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"

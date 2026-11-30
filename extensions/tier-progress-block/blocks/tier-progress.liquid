@@ -1,0 +1,94 @@
+{%- comment -%}
+  Tier progress message for cart page / cart drawer.
+  Mirrors the tiers configured in the `tiered-bundle-discount` function:
+  keep the block settings and the discount metafield in sync.
+
+  Server-rendered from `cart`, so it updates whenever the theme re-renders
+  the cart section (Section Rendering API) — no extra JS or fetches.
+{%- endcomment -%}
+
+{%- liquid
+  assign tag = block.settings.product_tag | strip
+  assign eligible_qty = 0
+  for item in cart.items
+    if item.product.tags contains tag
+      assign eligible_qty = eligible_qty | plus: item.quantity
+    endif
+  endfor
+
+  assign t1 = block.settings.tier_1_quantity
+  assign t2 = block.settings.tier_2_quantity
+  if t1 < 1
+    assign t1 = 1
+  endif
+  if t2 <= t1
+    assign t2 = t1 | plus: 1
+  endif
+
+  if eligible_qty >= t2
+    assign state = 'max'
+    assign current_pct = block.settings.tier_2_percentage
+  elsif eligible_qty >= t1
+    assign state = 'next'
+    assign current_pct = block.settings.tier_1_percentage
+    assign missing = t2 | minus: eligible_qty
+    assign next_pct = block.settings.tier_2_percentage
+  else
+    assign state = 'start'
+    assign missing = t1 | minus: eligible_qty
+    assign next_pct = block.settings.tier_1_percentage
+  endif
+
+  assign progress = eligible_qty | times: 100 | divided_by: t2
+  if progress > 100
+    assign progress = 100
+  endif
+-%}
+
+{%- if eligible_qty > 0 or block.settings.show_when_empty -%}
+  <div
+    class="tier-progress"
+    style="--tp-accent: {{ block.settings.accent_color }};"
+    role="status"
+    aria-live="polite"
+    {{ block.shopify_attributes }}
+  >
+    <p class="tier-progress__text">
+      {%- case state -%}
+        {%- when 'max' -%}
+          {{ 'tier_progress.max' | t: percentage: current_pct }}
+        {%- when 'next' -%}
+          {{ 'tier_progress.next' | t: count: missing, percentage: next_pct, current: current_pct }}
+        {%- else -%}
+          {{ 'tier_progress.start' | t: count: missing, percentage: next_pct }}
+      {%- endcase -%}
+    </p>
+    <div
+      class="tier-progress__bar"
+      role="progressbar"
+      aria-valuemin="0"
+      aria-valuemax="{{ t2 }}"
+      aria-valuenow="{{ eligible_qty }}"
+      aria-label="{{ 'tier_progress.label' | t }}"
+    >
+      <span class="tier-progress__fill" style="width: {{ progress }}%;"></span>
+    </div>
+  </div>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Bundle tier progress",
+  "target": "section",
+  "stylesheet": "tier-progress.css",
+  "settings": [
+    { "type": "text", "id": "product_tag", "label": "Eligible product tag", "default": "bundle-eligible" },
+    { "type": "number", "id": "tier_1_quantity", "label": "Tier 1 quantity", "default": 2 },
+    { "type": "number", "id": "tier_1_percentage", "label": "Tier 1 discount %", "default": 10 },
+    { "type": "number", "id": "tier_2_quantity", "label": "Tier 2 quantity", "default": 3 },
+    { "type": "number", "id": "tier_2_percentage", "label": "Tier 2 discount %", "default": 15 },
+    { "type": "color", "id": "accent_color", "label": "Bar color", "default": "#1f3a5f" },
+    { "type": "checkbox", "id": "show_when_empty", "label": "Show when no eligible items in cart", "default": false }
+  ]
+}
+{% endschema %}

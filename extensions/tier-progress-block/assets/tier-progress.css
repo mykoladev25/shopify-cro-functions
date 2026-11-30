@@ -1,0 +1,5 @@
+.tier-progress { margin: 0 0 1rem; }
+.tier-progress__text { margin: 0 0 .5rem; font-size: .9375rem; }
+.tier-progress__bar { height: 6px; border-radius: 999px; background: rgba(0,0,0,.08); overflow: hidden; }
+.tier-progress__fill { display: block; height: 100%; background: var(--tp-accent); transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .tier-progress__fill { transition: none; } }

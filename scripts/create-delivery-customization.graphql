@@ -1,0 +1,26 @@
+# Run in GraphiQL (shopify app dev -> press "g") against a dev store.
+mutation CreateDeliveryRules {
+  deliveryCustomizationCreate(
+    deliveryCustomization: {
+      title: "PO box + delivery estimates"
+      functionHandle: "delivery-options-rules"
+      enabled: true
+      metafields: [
+        {
+          namespace: "$app"
+          key: "function-configuration"
+          type: "json"
+          value: "{\"hideForPoBox\":[\"Express\"],\"titleSuffixes\":{\"Standard\":\"3–5 business days\"}}"
+        }
+      ]
+    }
+  ) {
+    deliveryCustomization {
+      id
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}

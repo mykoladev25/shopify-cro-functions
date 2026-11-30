@@ -1,0 +1,8 @@
+{
+  "tier_progress": {
+    "start": "Add {{ count }} more bundle item(s) to save {{ percentage }}%",
+    "next": "You're saving {{ current }}%. Add {{ count }} more to save {{ percentage }}%",
+    "max": "You unlocked {{ percentage }}% off your bundle",
+    "label": "Bundle discount progress"
+  }
+}

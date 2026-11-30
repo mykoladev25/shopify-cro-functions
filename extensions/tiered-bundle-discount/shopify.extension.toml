@@ -1,0 +1,22 @@
+api_version = "2026-10"
+
+[[extensions]]
+name = "Tiered bundle discount"
+handle = "tiered-bundle-discount"
+type = "function"
+description = "Quantity-tier discount on tagged products (buy 2 save 10%, buy 3 save 15%...)"
+
+  [[extensions.targeting]]
+  target = "cart.lines.discounts.generate.run"
+  input_query = "src/cart_lines_discounts_generate_run.graphql"
+  export = "cart-lines-discounts-generate-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"
+
+  # Keys of the discount's JSON metafield become GraphQL variables.
+  # Here `tags` from the config feeds `hasAnyTag(tags: $tags)` in the input query.
+  [extensions.input.variables]
+  namespace = "$app"
+  key = "function-configuration"

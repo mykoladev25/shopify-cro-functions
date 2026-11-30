@@ -1,0 +1,12 @@
+# Run `shopify app config link` to connect this repo to your own app.
+# It fills in client_id and application_url for your Partner account.
+name = "shopify-cro-functions"
+client_id = ""
+application_url = "https://example.com"
+embedded = true
+
+[access_scopes]
+scopes = "write_discounts,write_delivery_customizations"
+
+[build]
+include_config_on_deploy = true

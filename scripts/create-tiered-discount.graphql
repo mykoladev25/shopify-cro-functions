@@ -1,0 +1,29 @@
+# Run in GraphiQL (shopify app dev -> press "g") against a dev store.
+# Creates an automatic discount backed by the tiered-bundle-discount function.
+mutation CreateTieredBundleDiscount {
+  discountAutomaticAppCreate(
+    automaticAppDiscount: {
+      title: "Bundle & save"
+      functionHandle: "tiered-bundle-discount"
+      discountClasses: [PRODUCT]
+      startsAt: "2026-12-01T00:00:00Z"
+      combinesWith: { orderDiscounts: true, productDiscounts: false, shippingDiscounts: true }
+      metafields: [
+        {
+          namespace: "$app"
+          key: "function-configuration"
+          type: "json"
+          value: "{\"tags\":[\"bundle-eligible\"],\"tiers\":[{\"minQuantity\":2,\"percentage\":10},{\"minQuantity\":3,\"percentage\":15}],\"message\":\"Bundle & save {percentage}%\"}"
+        }
+      ]
+    }
+  ) {
+    automaticAppDiscount {
+      discountId
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}

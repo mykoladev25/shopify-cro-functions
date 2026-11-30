@@ -1,0 +1,19 @@
+query Input {
+  cart {
+    deliveryGroups {
+      deliveryAddress {
+        address1
+        address2
+      }
+      deliveryOptions {
+        handle
+        title
+      }
+    }
+  }
+  deliveryCustomization {
+    metafield(namespace: "$app", key: "function-configuration") {
+      jsonValue
+    }
+  }
+}

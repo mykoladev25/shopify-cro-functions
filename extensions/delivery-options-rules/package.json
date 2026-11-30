@@ -1,0 +1,10 @@
+{
+  "name": "delivery-options-rules",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "dependencies": {
+    "@shopify/shopify_function": "^2.0.0"
+  }
+}
