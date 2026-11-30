@@ -1,0 +1,117 @@
+{%- comment -%}
+  CRO test 1: sticky add-to-cart bar (product template).
+
+  Hypothesis: on mobile the main Add to Cart scrolls out of view while
+  shoppers read reviews and details. A sticky bar that appears only after the
+  main button leaves the viewport shortens the path to cart without covering
+  content above the fold.
+
+  Primary metric: add-to-cart rate. Guardrails: conversion rate, AOV.
+
+  Notes:
+  - Uses the theme's own product form (`form` attribute targets it), so
+    variant selection, selling plans and app line-item properties stay intact.
+  - Hidden until the main button is off-screen (IntersectionObserver).
+  - Dark by default: see assets/cro-test-gate.js.
+{%- endcomment -%}
+
+{{ 'cro-tests.css' | asset_url | stylesheet_tag }}
+
+{%- liquid
+  assign current_variant = product.selected_or_first_available_variant
+  assign form_id = 'product-form-' | append: section.settings.main_section_id
+-%}
+
+<div
+  class="cro-sticky-atc"
+  data-cro-test="sticky-atc"
+  data-cro-activation="{{ section.settings.activation | escape }}"
+  data-main-button="{{ section.settings.main_button_selector | escape }}"
+  hidden
+>
+  <div class="cro-sticky-atc__inner page-width">
+    {%- if section.settings.show_image and current_variant.featured_image -%}
+      {{
+        current_variant.featured_image
+        | image_url: width: 120
+        | image_tag: class: 'cro-sticky-atc__image', loading: 'lazy', alt: product.title, width: 60, height: 60
+      }}
+    {%- endif -%}
+    <div class="cro-sticky-atc__info">
+      <p class="cro-sticky-atc__title">{{ product.title | escape }}</p>
+      <p class="cro-sticky-atc__price" data-sticky-price>
+        {{- current_variant.price | money -}}
+      </p>
+    </div>
+    <button
+      type="submit"
+      name="add"
+      form="{{ form_id }}"
+      class="button cro-sticky-atc__button"
+      {% unless current_variant.available %}disabled{% endunless %}
+    >
+      {%- if current_variant.available -%}
+        {{ section.settings.button_label | escape }}
+      {%- else -%}
+        {{ 'products.product.sold_out' | t }}
+      {%- endif -%}
+    </button>
+  </div>
+</div>
+
+<script src="{{ 'cro-test-gate.js' | asset_url }}" defer></script>
+<script>
+  (() => {
+    const bar = document.currentScript.previousElementSibling.previousElementSibling;
+    if (!bar) return;
+
+    function init() {
+      if (!bar.hasAttribute('data-cro-active')) return;
+      const main = document.querySelector(bar.dataset.mainButton);
+      if (!main) return; // fail closed: no main button found, bar stays hidden
+
+      const io = new IntersectionObserver(([entry]) => {
+        const below = entry.boundingClientRect.top < 0 && !entry.isIntersecting;
+        bar.classList.toggle('is-visible', below);
+        bar.setAttribute('aria-hidden', String(!below));
+      });
+      io.observe(main);
+    }
+
+    bar.addEventListener('cro:activated', init);
+    if (bar.hasAttribute('data-cro-active')) init();
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "CRO: sticky add to cart",
+  "tag": "section",
+  "class": "cro-sticky-atc-section",
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    {
+      "type": "text",
+      "id": "activation",
+      "label": "Activation",
+      "info": "\"always\" to enable for everyone, or the <html> class your A/B tool adds for the variant. Empty = off.",
+      "default": ""
+    },
+    {
+      "type": "text",
+      "id": "main_section_id",
+      "label": "Main product section id",
+      "info": "Used to target the theme's product form: product-form-<id>.",
+      "default": "template--main-product"
+    },
+    {
+      "type": "text",
+      "id": "main_button_selector",
+      "label": "Main Add to Cart selector",
+      "default": "form[action*='/cart/add'] [type='submit'][name='add']"
+    },
+    { "type": "text", "id": "button_label", "label": "Button label", "default": "Add to cart" },
+    { "type": "checkbox", "id": "show_image", "label": "Show product image", "default": true }
+  ]
+}
+{% endschema %}

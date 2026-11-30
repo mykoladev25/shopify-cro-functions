@@ -1,0 +1,112 @@
+{%- comment -%}
+  CRO test 2: quantity-break selector on the PDP.
+
+  Hypothesis: shoppers don't notice "buy more, save more" when it only lives
+  in a cart message. Showing the tiers as selectable options next to the price
+  (1 / 2 / 3 units with the saving per tier) lifts units per order.
+
+  Primary metric: units per order / AOV. Guardrails: conversion rate, margin.
+
+  Pairs with extensions/tiered-bundle-discount: the discount is applied by a
+  Shopify Function at cart/checkout, this block only shows it. Keep tiers in
+  sync. Products need the eligible tag, or the block renders nothing.
+
+  The block writes the chosen quantity into the theme's own product form
+  `quantity` input, so it works with any OS 2.0 product form.
+{%- endcomment -%}
+
+{{ 'cro-tests.css' | asset_url | stylesheet_tag }}
+
+{%- liquid
+  assign tag = section.settings.product_tag | strip
+  assign eligible = false
+  if product.tags contains tag
+    assign eligible = true
+  endif
+  assign price = product.selected_or_first_available_variant.price
+-%}
+
+{%- if eligible -%}
+  <fieldset
+    class="cro-qty-breaks"
+    data-cro-test="quantity-breaks"
+    data-cro-activation="{{ section.settings.activation | escape }}"
+    data-quantity-input="{{ section.settings.quantity_input_selector | escape }}"
+    hidden
+  >
+    <legend class="cro-qty-breaks__legend">{{ section.settings.heading | escape }}</legend>
+
+    {%- for i in (1..3) -%}
+      {%- liquid
+        if i == 1
+          assign qty = 1
+          assign pct = 0
+          assign label = section.settings.label_1
+        elsif i == 2
+          assign qty = section.settings.tier_1_quantity
+          assign pct = section.settings.tier_1_percentage
+          assign label = section.settings.label_2
+        else
+          assign qty = section.settings.tier_2_quantity
+          assign pct = section.settings.tier_2_percentage
+          assign label = section.settings.label_3
+        endif
+        assign full = price | times: qty
+        assign saved = full | times: pct | divided_by: 100
+        assign total = full | minus: saved
+      -%}
+      <label class="cro-qty-breaks__option">
+        <input
+          type="radio"
+          name="cro-qty-{{ section.id }}"
+          value="{{ qty }}"
+          {% if i == 1 %}checked{% endif %}
+        >
+        <span class="cro-qty-breaks__label">{{ label | escape }}</span>
+        <span class="cro-qty-breaks__price">
+          {{ total | money }}
+          {%- if saved > 0 -%}
+            <s class="cro-qty-breaks__compare">{{ full | money }}</s>
+            <span class="cro-qty-breaks__badge">−{{ pct }}%</span>
+          {%- endif -%}
+        </span>
+      </label>
+    {%- endfor -%}
+  </fieldset>
+
+  <script src="{{ 'cro-test-gate.js' | asset_url }}" defer></script>
+  <script>
+    (() => {
+      const box = document.currentScript.previousElementSibling.previousElementSibling;
+      if (!box) return;
+      box.addEventListener('change', (e) => {
+        if (e.target.type !== 'radio') return;
+        const input = document.querySelector(box.dataset.quantityInput);
+        if (!input) return;
+        input.value = e.target.value;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    })();
+  </script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "CRO: quantity breaks",
+  "tag": "section",
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    { "type": "text", "id": "activation", "label": "Activation", "info": "\"always\", or the <html> class your A/B tool adds. Empty = off.", "default": "" },
+    { "type": "text", "id": "product_tag", "label": "Eligible product tag", "default": "bundle-eligible" },
+    { "type": "text", "id": "quantity_input_selector", "label": "Theme quantity input selector", "default": "form[action*='/cart/add'] input[name='quantity']" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Bundle & save" },
+    { "type": "text", "id": "label_1", "label": "Option 1 label", "default": "1 item" },
+    { "type": "text", "id": "label_2", "label": "Option 2 label", "default": "2 items" },
+    { "type": "text", "id": "label_3", "label": "Option 3 label", "default": "3 items · best value" },
+    { "type": "number", "id": "tier_1_quantity", "label": "Tier 1 quantity", "default": 2 },
+    { "type": "number", "id": "tier_1_percentage", "label": "Tier 1 discount %", "default": 10 },
+    { "type": "number", "id": "tier_2_quantity", "label": "Tier 2 quantity", "default": 3 },
+    { "type": "number", "id": "tier_2_percentage", "label": "Tier 2 discount %", "default": 15 }
+  ]
+}
+{% endschema %}

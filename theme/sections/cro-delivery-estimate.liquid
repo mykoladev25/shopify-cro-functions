@@ -1,0 +1,114 @@
+{%- comment -%}
+  CRO test 3: delivery estimate + order cutoff under the Add to Cart.
+
+  Hypothesis: "When will it arrive?" is a top pre-purchase question. A
+  concrete date range ("Get it Thu 4 – Mon 8 Dec") with a same-day dispatch
+  cutoff reduces uncertainty and adds honest urgency.
+
+  Primary metric: conversion rate. Guardrails: add-to-cart rate, support
+  tickets about delivery.
+
+  Honesty rules built in:
+  - Dates are calculated in the store's time zone and skip weekends.
+  - The cutoff countdown never fakes urgency: after the cutoff it switches to
+    the next dispatch day instead of resetting.
+  - Merchants set real dispatch and transit days; nothing is hard-coded.
+{%- endcomment -%}
+
+{{ 'cro-tests.css' | asset_url | stylesheet_tag }}
+
+<div
+  class="cro-delivery"
+  data-cro-test="delivery-estimate"
+  data-cro-activation="{{ section.settings.activation | escape }}"
+  data-cutoff-hour="{{ section.settings.cutoff_hour }}"
+  data-transit-min="{{ section.settings.transit_min }}"
+  data-transit-max="{{ section.settings.transit_max }}"
+  data-tz="{{ section.settings.timezone | escape }}"
+  data-locale="{{ request.locale.iso_code }}"
+  hidden
+>
+  <p class="cro-delivery__eta" data-eta></p>
+  <p class="cro-delivery__cutoff" data-cutoff></p>
+</div>
+
+<script src="{{ 'cro-test-gate.js' | asset_url }}" defer></script>
+<script>
+  (() => {
+    const box = document.currentScript.previousElementSibling.previousElementSibling;
+    if (!box) return;
+
+    const tz = box.dataset.tz || 'Europe/Madrid';
+    const cutoff = Number(box.dataset.cutoffHour);
+    const tMin = Number(box.dataset.transitMin);
+    const tMax = Number(box.dataset.transitMax);
+    const locale = box.dataset.locale || 'en';
+
+    // Current hour/weekday in the store's time zone, independent of the shopper's.
+    function storeNow() {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, hour: 'numeric', minute: 'numeric', weekday: 'short', hourCycle: 'h23',
+      }).formatToParts(new Date());
+      const get = (t) => parts.find((p) => p.type === t)?.value;
+      return { hour: Number(get('hour')), minute: Number(get('minute')), weekday: get('weekday') };
+    }
+
+    const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+    function addBusinessDays(date, days) {
+      const d = new Date(date);
+      while (days > 0) {
+        d.setDate(d.getDate() + 1);
+        if (!isWeekend(d)) days -= 1;
+      }
+      return d;
+    }
+
+    function render() {
+      const now = storeNow();
+      const weekend = now.weekday === 'Sat' || now.weekday === 'Sun';
+      const beforeCutoff = !weekend && now.hour < cutoff;
+
+      // Dispatch today if before cutoff on a weekday, otherwise next business day.
+      let dispatch = new Date();
+      if (!beforeCutoff) dispatch = addBusinessDays(dispatch, 1);
+
+      const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+      const from = fmt.format(addBusinessDays(dispatch, tMin));
+      const to = fmt.format(addBusinessDays(dispatch, tMax));
+      box.querySelector('[data-eta]').textContent = `Get it ${from} – ${to}`;
+
+      const cutoffEl = box.querySelector('[data-cutoff]');
+      if (beforeCutoff) {
+        const mins = (cutoff - now.hour) * 60 - now.minute;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        cutoffEl.textContent = `Order within ${h ? h + 'h ' : ''}${m}m for same-day dispatch`;
+      } else {
+        cutoffEl.textContent = 'Ships next business day';
+      }
+    }
+
+    function start() {
+      render();
+      setInterval(render, 60 * 1000);
+    }
+
+    box.addEventListener('cro:activated', start);
+    if (box.hasAttribute('data-cro-active')) start();
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "CRO: delivery estimate",
+  "tag": "section",
+  "enabled_on": { "templates": ["product"] },
+  "settings": [
+    { "type": "text", "id": "activation", "label": "Activation", "info": "\"always\", or the <html> class your A/B tool adds. Empty = off.", "default": "" },
+    { "type": "text", "id": "timezone", "label": "Warehouse time zone (IANA)", "default": "Europe/Madrid" },
+    { "type": "range", "id": "cutoff_hour", "label": "Same-day dispatch cutoff (hour)", "min": 8, "max": 22, "step": 1, "default": 14 },
+    { "type": "range", "id": "transit_min", "label": "Min transit (business days)", "min": 1, "max": 10, "step": 1, "default": 2 },
+    { "type": "range", "id": "transit_max", "label": "Max transit (business days)", "min": 1, "max": 15, "step": 1, "default": 4 }
+  ]
+}
+{% endschema %}

@@ -1,6 +1,6 @@
 # shopify-cro-functions
 
-Small Shopify app that moves three common CRO patterns out of theme JavaScript and into native Shopify building blocks:
+Shopify app + theme sections for common CRO patterns. The app part moves three of them out of theme JavaScript and into native Shopify building blocks:
 
 | Extension | Type | What it does |
 |---|---|---|
@@ -31,6 +31,25 @@ Small Shopify app that moves three common CRO patterns out of theme JavaScript a
 - Pure Liquid, no fetches: it re-renders with the cart section, so it works with any OS 2.0 theme using the Section Rendering API.
 - Accessible: `role="status"` with `aria-live`, a real `progressbar` with values, and reduced-motion support.
 - Keep the block settings in sync with the discount metafield (same tag, same tiers).
+
+## Theme CRO tests (`theme/`)
+
+Three PDP tests built as drop-in OS 2.0 sections. Each one ships **dark**: it stays hidden until activated, so the control experience is the live theme, untouched.
+
+| Section | Hypothesis | Primary metric |
+|---|---|---|
+| `cro-sticky-atc` | Mobile shoppers lose the Add to Cart while reading the page. A sticky bar that appears only after the main button scrolls away shortens the path to cart. | Add-to-cart rate |
+| `cro-quantity-breaks` | "Buy more, save more" works better as a choice next to the price than as a cart message. Shows 1/2/3-unit tiers with savings. Pairs with the `tiered-bundle-discount` function. | Units per order, AOV |
+| `cro-delivery-estimate` | "When will it arrive?" blocks purchases. Real date range plus an honest same-day cutoff, in the warehouse time zone, skipping weekends. | Conversion rate |
+
+**How activation works** (`theme/assets/cro-test-gate.js`): a block turns on when its `Activation` setting is `always`, when `<html>` has the class your A/B tool adds for the variant, or on a `?cro_preview=<test-id>` QA link. It then fires `cro:activated` for exposure tracking. This lets you merge variant code into the live theme and let Intelligems/Shoplift switch it on only for the variant audience, with no theme duplication.
+
+**Integration choices**
+- The sections reuse the theme's own product form (the `form` attribute and the theme's `quantity` input), so variants, selling plans and app line-item properties keep working.
+- Each block fails closed: if the selector it needs isn't found, it stays hidden instead of half-rendering.
+- Accessibility: a real `fieldset` with radio inputs, visible focus, `aria-hidden` on the off-screen sticky bar, and reduced-motion support.
+
+**Known limits:** the sticky bar price doesn't follow variant changes on themes that don't re-render sections. Selectors need a one-time check against each theme.
 
 ## Run it
 
